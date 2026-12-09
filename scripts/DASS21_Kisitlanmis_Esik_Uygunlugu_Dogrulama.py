@@ -76,7 +76,7 @@ for sub,items in ALT.items():
   selected=[codes[j-1] for j in items]
   if any(x is None for x in selected):continue
   raw=sum(selected);scaled=2*raw
-  outcome='Referans_üstü' if scaled>NORMAL[sub] else 'Referans_aralığı'
+  outcome=f'{NORMAL[sub]+1}-42' if scaled>NORMAL[sub] else f'0-{NORMAL[sub]}'
   eligible.append((z,vals,outcome))
  N=len(eligible)
  prev=collections.Counter(e[2] for e in eligible)

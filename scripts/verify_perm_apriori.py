@@ -233,6 +233,10 @@ def main():
     assert sum(pass_support.values())==34265, 'Support-qualified candidates differ'
     print('Original 7,036 and 360,625 hypothesis candidates reproduced.',flush=True)
 
+    write_csv(OUT/'Kural_Olanaklari_Yeniden_Dogrulama.csv',['Kural grubu','Uygun aday','Destek_015_saglayan','Tüm_esikler','Adayda_oran_yuzde'],[[g,candidates[g],pass_support[g],observed[g],round(observed[g]/candidates[g]*100,4)] for g in GROUPS])
+    if '--observed-only' in sys.argv[3:]:
+        return
+
     rng=np.random.default_rng(SEED)
     results=[]
     for i in range(1,REPEATS+1):
@@ -252,7 +256,6 @@ def main():
     rows.append(['TOPLAM',sum(observed.values()),REPEATS,round(float(totals.mean()),4),int(totals.min()),int(totals.max()),int((totals>=sum(observed.values())).sum()),round(float((1+(totals>=sum(observed.values())).sum())/(REPEATS+1)),4)])
     write_csv(OUT/'Kural_Permutasyon_Yeniden_Dogrulama_Ozeti.csv',['Kural grubu','Gozlenen','Tekrar','Bagimsizlik_nulu_ortalama','En_dusuk','En_yuksek','Gozlenenden_buyuk_esit','Monte_Carlo_p'],rows)
     write_csv(OUT/'Kural_Permutasyon_499_Ham_Tekrarlar.csv',['Tekrar',*GROUPS,'TOPLAM'],[[i+1,*r,sum(r)] for i,r in enumerate(arr.tolist())])
-    write_csv(OUT/'Kural_Olanaklari_Yeniden_Dogrulama.csv',['Kural grubu','Uygun aday','Destek_015_saglayan','Tüm_esikler','Adayda_oran_yuzde'],[[g,candidates[g],pass_support[g],observed[g],round(observed[g]/candidates[g]*100,4)] for g in GROUPS])
     (OUT/'Rastgelelestirme_Yontemi_ve_Sinirlar.txt').write_text(f'''İncelenen veri: {INPUT.name}. Ham 351 kayıt, kardeş sayısı geçersiz 1 kayıt çıkarılır; 350 temiz kayıt; 49 değişkende tam vaka n=328.\n49 değişken bağımsız olarak katılımcılar arasında yeniden karıştırıldı; her değişkenin tüm kategori frekansları sabit kaldı.\nHer tekrar 119 uygun kategoride Apriori benzeri ikili ve üçlü öğe birleşimlerini taradı; alt yaygınlık 0,10, üst 0,85; bir veya iki öncüllü, tek sonuçlu kurallar.\nKural eşikleri destek >= 0,15, güven >= 0,70, lift >= 1,40. Üç öğe en fazla; aynı değişkenin iki farklı kategorisi aynı kuralda bulunamaz.\nTekrar={REPEATS}; sabit NumPy tohum={SEED}.\nGözlenen kural: {sum(observed.values())}; rastgeleleştirmede ortalama {totals.mean():.4f}, maks {totals.max()}, gözlenen kadar veya üzeri {int((totals>=sum(observed.values())).sum())}; +1 düzeltmeli Monte Carlo p={(1+(totals>=sum(observed.values())).sum())/(REPEATS+1):.4f}.\nKarşılaştırma null modeli değişkenler arasında tam bağımsızlıktır. Bu karşılaştırma DASS-21 faktör yapısını kanıtlamaz ve bağımsız örneklemde kararlılığı sınamaz.\nBu analizde bağımsız dağılım altında yüksek liftli kuralların çok az çıkması özellikle psikolojik maddeler arasındaki bağımlılığın bilinen özelliğini de yansıtır.\nKural alanları karşılıklı dışlayıcı sınıflandırılmıştır, kurallara hangi alana ait olduklarına göre ayrı p değerleri atanmamıştır; çoklu karşılaştırma / seçilim sorunları ayrıca ele alınmalıdır.\n''',encoding='utf8')
     for row in rows:print(row,flush=True)
 

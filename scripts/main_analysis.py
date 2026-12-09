@@ -60,7 +60,6 @@ def kardeş_sayisi(value):
 sib_col = df_raw.columns[9]
 hatali = df_raw[sib_col].map(lambda x: txt(x).lstrip('0').isdigit() and int(txt(x)) > 1000)
 print('Geçersiz kardeş sayısı nedeniyle dışlanan kayıt sayısı:', int(hatali.sum()))
-print('Dışlanan özgün Excel satır numarası (başlık satırı +1):', list(df_raw.index[hatali] + 2))
 assert int(hatali.sum()) == 1, 'Beklenen tek sıra dışı kayıt bulunamadı; dosya sürümünü kontrol edin.'
 df = df_raw.loc[~hatali].copy().reset_index(drop=True)
 assert len(df) == 350, 'Temizleme sonrası 350 kayıt bekleniyor.'
@@ -175,18 +174,17 @@ for r, (_, row) in enumerate(df.iterrows()):
     for i in AD:
         coded = deger_kodla(i, row.iloc[i])
         if coded is None and not eksik(row.iloc[i]):
-            KOD_KAYIPLARI.append({'excel_satiri':r+2, 'soru_no':i+1,
-                                  'değişken':AD[i],'özgün_değer':str(row.iloc[i])})
+            KOD_KAYIPLARI.append({'değişken':AD[i]})
         if coded is not None: values[i] = coded
     for j in range(1,22):
         val = dass_kod.loc[r, f'DASS_{j:02d}']
         if not pd.isna(val): values[31+j] = f'DASS_{j:02d}={int(val)}'
     KAYIT_ITEMS.append(values)
 
-kod_kayiplari = pd.DataFrame(KOD_KAYIPLARI)
-print('Yorumlanamayan sayısal/uyku yanıtı sayısı:',len(kod_kayiplari))
+kod_kayiplari = pd.DataFrame(KOD_KAYIPLARI, columns=['değişken']).groupby('değişken').size().reset_index(name='n')
+print('Yorumlanamayan sayısal/uyku yanıtı sayısı:',int(kod_kayiplari['n'].sum()))
 if not kod_kayiplari.empty:
-    display(kod_kayiplari.groupby(['değişken','özgün_değer']).size().reset_index(name='n').head(35))
+    display(kod_kayiplari)
 
 assert (df.iloc[:,28].map(txt)=='satisfied').sum() == 96
 assert (df.iloc[:,30].map(txt)=='not at all noticeable').sum() == 127
@@ -219,22 +217,23 @@ guv_df = pd.DataFrame(guv)
 display(guv_df)
 assert [int(x) for x in guv_df.N_geçerli] == [350,342,350,342]
 
-NORMAL_UST_SINIR_42 = {'Depresyon':9, 'Anksiyete':7, 'Stres':14}
+IKILI_UST_SINIR_42 = {'Depresyon':9, 'Anksiyete':7, 'Stres':14}
 for sub in ALT_OLCEK:
     toplam42 = P[sub]*2
-    P[sub+'_Kategori'] = toplam42.map(lambda v: None if pd.isna(v) else
-                                      ('Referans_üstü' if v>NORMAL_UST_SINIR_42[sub] else 'Referans_aralığı'))
+    ust = IKILI_UST_SINIR_42[sub]
+    P[sub+'_Kategori'] = toplam42.map(lambda v, u=ust: None if pd.isna(v) else
+                                      (f'{u+1}-42' if v>u else f'0-{u}'))
 ESIK_5 = {
     'Depresyon': [9,13,20,27],
     'Anksiyete': [7,9,14,19],
     'Stres': [14,18,25,33],
 }
-BES_ETIKET = ['Referans','Hafif','Orta','Yuksek','Cok_yuksek']
 for sub, sinirlar in ESIK_5.items():
     def besli(v, s=sinirlar):
         if pd.isna(v): return None
         x = v*2
-        return BES_ETIKET[next((k for k,t in enumerate(s) if x<=t),4)]
+        k = next((k for k,t in enumerate(s) if x<=t),4)
+        return f'{0 if k==0 else s[k-1]+1}-{s[k] if k<4 else 42}'
     P[sub+'_5_Kategori'] = P[sub].map(besli)
 print('DASS-21 kategorilerinin dağılımı (geçerli vakalar):')
 for sub in ALT_OLCEK:
@@ -428,9 +427,9 @@ for model, rules in [('49_degisken',A_KURALLAR),('CGPA_kardes_haric',A_SENS)]:
             A_DUY.append(dict(Model=model,Destek=sup,Guven=.70,Lift=lift,
                               Tum_kural=len(r),DASS_ayni_altolcek=int(r.Sinif.eq('DASS_ayni_altolcek').sum()),
                               DASS_altolcekler_arasi=int(r.Sinif.eq('DASS_altolcekler_arasi').sum()),
-                              Alanlar_arasi=len(cross),
-                              Alanlar_arasi_duzeltilmis_fisher_lt_005=int(cross.Global_Bonferroni_p.lt(.05).sum()),
-                              Iki_oncul_ek_katki_duzeltilmis_lt_005=int(cross[cross.Oncul_oge_sayisi.eq(2)].Ek_katki_duzeltilmis_anlamli.sum())))
+                              Alanlar_arasi_psikososyal_sonuclu=len(cross),
+                              Alanlar_arasi_psikososyal_sonuclu_duzeltilmis_fisher_lt_005=int(cross.Global_Bonferroni_p.lt(.05).sum()),
+                              Alanlar_arasi_psikososyal_sonuclu_iki_oncul_ek_katki_duzeltilmis_lt_005=int(cross[cross.Oncul_oge_sayisi.eq(2)].Ek_katki_duzeltilmis_anlamli.sum())))
 A_DUY=pd.DataFrame(A_DUY)
 print('ANA keşifsel — tüm kurallar:',len(A_ANA),'Tablo 4 / 5 / 6:',len(A_TABLO4),len(A_TABLO5),len(A_TABLO6))
 
@@ -558,7 +557,7 @@ CSV={
  '22_B_CGPA_kardes_haric_kurallar.csv':B_ALL[B_ALL.Model.eq('Ikili_18_oncul_CGPA_kardes_haric')] if not B_ALL.empty else B_ALL,
  '18_C_sosyolojik_kanıt_ve_yorum_siniri.csv':C_OZET,
  '19_A_tablo_secim_olcutleri.csv':A_TALIMATLAR,
- '20_yorumlanamayan_yanitlar.csv':kod_kayiplari,
+ '20_yorumlanamayan_yanitlar_ozeti.csv':kod_kayiplari,
 }
 for fn,table in CSV.items():
     table.to_csv(OUTPUT/fn,index=False,encoding='utf-8-sig')

@@ -1,5 +1,15 @@
+# Local data and output; never publish participant-level records
+/data/*
+!/data/README.md
+*.xlsx
+*.xls
+*.xlsm
+*.zip
 .venv/
 results/
+_apriori_gecici_*/
+Apriori_Analiz_Ciktilari/
+20_yorumlanamayan_yanitlar.csv
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
